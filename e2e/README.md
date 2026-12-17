@@ -17,3 +17,18 @@ e2e/run.sh e2e/specs/10-explore.mjs
 - `E2E_PREVIEW=1 e2e/run.sh` 는 `vite build` 결과를 `vite preview` 로 띄워 운영 번들(코드 분할 청크, 에러 경계)을 시험한다.
 - 러너는 `E2E_MAIL_LOG=1` 로 Worker 를 띄운다. 메일 본문이 Worker 로그에 남아 `lastMailBody(email)`·`lastVerifyCode(email)` 로 인증 코드와 복구 비밀번호를 읽는다 (E2E 전용).
 - 결과와 로그, 실패 스크린숏은 `e2e/.out/<웹 포트>/` 에 남는다 (러너마다 폴더가 달라 동시에 돌려도 서로 지우지 않는다).
+
+## 공고 페이지 고정 데이터 검사
+
+운영 번들과 테스트용 Chromium으로 실행하며 Rust API나 실제 공고 데이터는 쓰지 않는다.
+`playwright-core`는 웹 앱 의존성에 추가하지 않고 별도 디렉터리에 설치할 수 있다.
+
+```bash
+tools_dir=$(mktemp -d)
+npm install --prefix "$tools_dir" --no-save --ignore-scripts playwright-core@1.58.2
+bun run --cwd apps/web build
+NODE_PATH="$tools_dir/node_modules" CHROMIUM_PATH=/path/to/chromium node --test e2e/programs-fixture.mjs
+```
+
+별도 서버는 띄우지 않는다. 21개 합성 공고에서 지역·구 선택,
+페이지별 순서, 전역 배지, 검색을 제출할 때만 목록을 다시 불러오는지 검사한다.

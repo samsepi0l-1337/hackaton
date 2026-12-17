@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { READINESS_OPTIONS, RESOURCE_SORTS, RESOURCE_SORT_LABEL, RESOURCE_TYPES, dDay, dDayLabel } from '@gil/shared';
 import type { ReadinessStage, ResourceCard, ResourceSort, ResourceType } from '@gil/shared';
@@ -8,23 +8,11 @@ import { AREAS, RegionPicker } from '../components/RegionPicker';
 import { HeartButton } from '../components/HeartButton';
 import { useAuth } from '../components/AuthContext';
 import { CardSkeletons, EmptyState, ErrorState } from '../components/States';
+import { selectRegionalPrograms } from '../lib/programArea';
 import '../styles/pages-programs.css';
 
 const PAGE_SIZE = 10;
 const PAGE_WINDOW = 5;
-
-/** 글에 나온 구·군 이름. 긴 이름부터 지워 "강서구"가 "서구"로 잡히지 않게 한다. 2글자 이름(중구 등)은 줄임말을 쓰지 않는다. */
-function mentionedDistricts(text: string, districts: string[]): Set<string> {
-  let t = text;
-  const found = new Set<string>();
-  for (const d of [...districts].sort((a, b) => b.length - a.length)) {
-    const forms = d.length >= 3 ? [d, d.slice(0, -1)] : [d];
-    for (const f of forms) {
-      if (t.includes(f)) { found.add(d); t = t.split(f).join(' '); }
-    }
-  }
-  return found;
-}
 
 export function Programs() {
   const [sp, setSp] = useSearchParams();
@@ -71,21 +59,10 @@ export function Programs() {
   }
   const filtered = type || stage || q || region || district;
   const now = new Date();
-  const inArea = region ? items.filter((x) => (x.resource.regions as readonly string[]).some((g) => g === region || g === '부울경')) : items;
-  const wideIds = new Set<string>();
-  let shown = inArea;
-  if (region && district) {
-    const names = AREAS[region].districts;
-    const named: ResourceCard[] = [];
-    const wide: ResourceCard[] = [];
-    for (const x of inArea) {
-      const r = x.resource;
-      const m = mentionedDistricts([r.title, r.agency, r.target, r.content, r.procedure].filter(Boolean).join(' '), names);
-      if (m.has(district)) named.push(x);
-      else if (m.size === 0) { wide.push(x); wideIds.add(r.id); }
-    }
-    shown = [...named, ...wide];
-  }
+  const { shown, wideIds } = useMemo(
+    () => selectRegionalPrograms(items, region, district, region ? AREAS[region].districts : []),
+    [items, region, district],
+  );
   const totalPages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(pageParam, totalPages);
   const winStart = Math.max(1, Math.min(page - 2, totalPages - PAGE_WINDOW + 1));
